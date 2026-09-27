@@ -1157,17 +1157,17 @@ diff --git a/fs/proc/base.c b/fs/proc/base.c
 index cf20a8f08..71ee077cf 100644
 --- a/fs/proc/base.c
 +++ b/fs/proc/base.c
-@@ -101,6 +101,10 @@
- #include <linux/ksm.h>
+@@ -103,6 +103,10 @@
  #include <linux/cpufreq_times.h>
- #include <linux/dma-buf.h>
+ #include <trace/events/oom.h>
+ #include <trace/hooks/sched.h>
 +#if defined(CONFIG_KSU_SUSFS_SUS_MAP) || defined(CONFIG_KSU_SUSFS_OPEN_REDIRECT)
 +#include <linux/susfs_def.h>
 +#endif // #if defined(CONFIG_KSU_SUSFS_SUS_MAP) || defined(CONFIG_KSU_SUSFS_OPEN_REDIRECT)
 +
- #include <trace/events/oom.h>
- #include <trace/hooks/sched.h>
  #include "internal.h"
+ #include "fd.h"
+ 
 @@ -1835,6 +1839,10 @@ static const char *proc_pid_get_link(struct dentry *dentry,
  	return ERR_PTR(error);
  }
@@ -1363,7 +1363,7 @@ index 052e6d7bc..24a441252 100644
  static void
  show_map_vma(struct seq_file *m, struct vm_area_struct *vma)
  {
-@@ -404,9 +415,37 @@ show_map_vma(struct seq_file *m, struct vm_area_struct *vma)
+@@ -404,9 +415,42 @@ show_map_vma(struct seq_file *m, struct vm_area_struct *vma)
  
  	if (file) {
  		struct inode *inode = file_inode(vma->vm_file);
@@ -1376,7 +1376,12 @@ index 052e6d7bc..24a441252 100644
 +				pgoff = ((loff_t)vma->vm_pgoff) << PAGE_SHIFT;
 +				start = vma->vm_start;
 +				end = VMA_PAD_START(vma);
++#ifdef __fold_filemap_fixup_entry
 +				__fold_filemap_fixup_entry(&((struct proc_maps_private *)m->private)->iter, &end);
++else
++				if (flags & __VM_NO_COMPAT)
++					return;
++#endif
 +				show_vma_header_prefix(m, start, end, flags, pgoff, dev, ino);
 +				seq_pad(m, ' ');
 +				if (spoofed_redirected_name)
@@ -2442,10 +2447,10 @@ diff --git a/mm/memory.c b/mm/memory.c
 index 1f8011193..b5ea74223 100644
 --- a/mm/memory.c
 +++ b/mm/memory.c
-@@ -82,6 +82,9 @@
- #include <linux/vmalloc.h>
- #include <linux/sched/sysctl.h>
- #include <linux/zswap.h>
+@@ -42,6 +42,9 @@
+ #include <linux/kernel_stat.h>
+ #include <linux/mm.h>
+ #include <linux/mm_inline.h>
 +#ifdef CONFIG_KSU_SUSFS_SUS_MAP
 +#include <linux/susfs_def.h>
 +#endif // #ifdef CONFIG_KSU_SUSFS_SUS_MAP
