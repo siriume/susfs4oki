@@ -1,4 +1,3 @@
-
 diff --git a/block/ioprio.c b/block/ioprio.c
 index 32a456b45..8cae4868d 100644
 --- a/block/ioprio.c
@@ -1156,10 +1155,10 @@ diff --git a/fs/proc/base.c b/fs/proc/base.c
 index 44904de62..cc03392c4 100644
 --- a/fs/proc/base.c
 +++ b/fs/proc/base.c
-@@ -100,6 +100,10 @@
+@@ -97,6 +97,10 @@
+ #include <linux/resctrl.h>
  #include <linux/cn_proc.h>
  #include <linux/cpufreq_times.h>
- #include <linux/dma-buf.h>
 +#if defined(CONFIG_KSU_SUSFS_SUS_MAP) || defined(CONFIG_KSU_SUSFS_OPEN_REDIRECT)
 +#include <linux/susfs_def.h>
 +#endif // #if defined(CONFIG_KSU_SUSFS_SUS_MAP) || defined(CONFIG_KSU_SUSFS_OPEN_REDIRECT)
@@ -1362,10 +1361,13 @@ index 37f6cefe0..61331eb7c 100644
  static void
  show_map_vma(struct seq_file *m, struct vm_area_struct *vma)
  {
-@@ -288,9 +299,36 @@ show_map_vma(struct seq_file *m, struct vm_area_struct *vma)
+@@ -288,9 +299,39 @@ show_map_vma(struct seq_file *m, struct vm_area_struct *vma)
  
  	if (file) {
  		struct inode *inode = file_inode(vma->vm_file);
++#ifndef VMA_PAD_START
++#define VMA_PAD_START(vma)	(vma->vm_end)
++#endif
 +#ifdef CONFIG_KSU_SUSFS_OPEN_REDIRECT
 +		if (SUSFS_IS_INODE_OPEN_REDIRECT(inode)) {
 +			char *spoofed_redirected_name = NULL;
@@ -2422,7 +2424,7 @@ index ff8cce175..1a3b371a6 100644
  	exit(1);
  }
  
-@@ -102,6 +103,532 @@ static char *sym_name(const struct sym_entry *s)
+@@ -102,6 +103,544 @@ static char *sym_name(const struct sym_entry *s)
  
  static bool is_ignored_symbol(const char *name, char type)
  {
@@ -2949,25 +2951,46 @@ index ff8cce175..1a3b371a6 100644
 +		"track_throne",
 +		"volumedown_pressed_count",
 +		"volumeup_pressed_count",
++		/* a trailing * marks a prefix match; extras cover KernelSU naming outliers */
++		"ksu_*",
++		"ksud_*",
++		"susfs_*",
++		"__initcall__kmod_kernelsu__*",
++		"track_throne*",
++		"do_track_throne*",
++		"apply_kernelsu_rules*",
++		"do_ksu_*",
++		"is_ksud_*",
++		"setup_ksu_cred_*",
++		"bb_bprm_set_creds*",
 +		NULL
 +	};
 +
  	/* Symbol names that exactly match to the following are ignored.*/
  	static const char * const ignored_symbols[] = {
  		/*
-@@ -158,6 +685,11 @@ static bool is_ignored_symbol(const char *name, char type)
+@@ -158,6 +697,20 @@ static bool is_ignored_symbol(const char *name, char type)
  
  	const char * const *p;
  
-+	if (ksu_susfs_symbol_hide)
-+		for (p = ksu_susfs_prefixes; *p; p++)
-+			if (!strcmp(name, *p))
++	if (ksu_susfs_symbol_hide) {
++		size_t len;
++
++		for (p = ksu_susfs_prefixes; *p; p++) {
++			len = strlen(*p);
++			if (len && (*p)[len - 1] == '*') {
++				if (!strncmp(name, *p, len - 1))
++					return true;
++			} else if (!strcmp(name, *p)) {
 +				return true;
++			}
++		}
++	}
 +
  	for (p = ignored_symbols; *p; p++)
  		if (!strcmp(name, *p))
  			return true;
-@@ -892,6 +1424,7 @@ int main(int argc, char **argv)
+@@ -892,6 +1445,7 @@ int main(int argc, char **argv)
  			{"absolute-percpu", no_argument, &absolute_percpu, 1},
  			{"base-relative",   no_argument, &base_relative,   1},
  			{"lto-clang",       no_argument, &lto_clang,       1},
