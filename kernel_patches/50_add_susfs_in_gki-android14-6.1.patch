@@ -2489,7 +2489,7 @@ index 36344310c..249caad6d 100644
  	exit(1);
  }
  
-@@ -102,6 +103,532 @@ static char *sym_name(const struct sym_entry *s)
+@@ -102,6 +103,544 @@ static char *sym_name(const struct sym_entry *s)
  
  static bool is_ignored_symbol(const char *name, char type)
  {
@@ -3016,25 +3016,46 @@ index 36344310c..249caad6d 100644
 +		"track_throne",
 +		"volumedown_pressed_count",
 +		"volumeup_pressed_count",
++		/* a trailing * marks a prefix match; extras cover KernelSU naming outliers */
++		"ksu_*",
++		"ksud_*",
++		"susfs_*",
++		"__initcall__kmod_kernelsu__*",
++		"track_throne*",
++		"do_track_throne*",
++		"apply_kernelsu_rules*",
++		"do_ksu_*",
++		"is_ksud_*",
++		"setup_ksu_cred_*",
++		"bb_bprm_set_creds*",
 +		NULL
 +	};
 +
  	/* Symbol names that exactly match to the following are ignored.*/
  	static const char * const ignored_symbols[] = {
  		/*
-@@ -158,6 +685,11 @@ static bool is_ignored_symbol(const char *name, char type)
+@@ -158,6 +697,20 @@ static bool is_ignored_symbol(const char *name, char type)
  
  	const char * const *p;
  
-+	if (ksu_susfs_symbol_hide)
-+		for (p = ksu_susfs_prefixes; *p; p++)
-+			if (!strcmp(name, *p))
++	if (ksu_susfs_symbol_hide) {
++		size_t len;
++
++		for (p = ksu_susfs_prefixes; *p; p++) {
++			len = strlen(*p);
++			if (len && (*p)[len - 1] == '*') {
++				if (!strncmp(name, *p, len - 1))
++					return true;
++			} else if (!strcmp(name, *p)) {
 +				return true;
++			}
++		}
++	}
 +
  	for (p = ignored_symbols; *p; p++)
  		if (!strcmp(name, *p))
  			return true;
-@@ -897,6 +1429,7 @@ int main(int argc, char **argv)
+@@ -897,6 +1450,7 @@ int main(int argc, char **argv)
  			{"absolute-percpu", no_argument, &absolute_percpu, 1},
  			{"base-relative",   no_argument, &base_relative,   1},
  			{"lto-clang",       no_argument, &lto_clang,       1},
